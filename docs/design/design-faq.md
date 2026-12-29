@@ -118,6 +118,30 @@ Re-encrypting protects the hop as well, and keeps the address.
 
 ## Workload
 
+### Do the probes ask on a port of their own?
+
+**Decision:** Yes. The chart writes Micronaut's `endpoints.all.port`, the probes ask on that port in
+plain HTTP, and the Service does not publish it.
+
+**Options considered:**
+
+- **The server's main port**, over HTTPS where TLS ends at the server, as
+  [sympauthy/sympauthy#937](https://github.com/sympauthy/sympauthy/issues/937) was closed arguing:
+  the kubelet does not check the certificate, and what `/health` publishes is designed to be
+  public.
+- **The main port, with the gateway refusing `/health`** — a rule per controller, written by the
+  operator.
+- **A port of its own.**
+
+**Rationale:**
+
+A gateway forwarding every path of the Service publishes whatever the server answers on it, and a
+port the Service does not carry is the one place no route can reach, whichever controller runs. A
+rule refusing the path would be the operator's to write for every controller, and the one that is
+forgotten publishes the health of the server's dependencies to anybody. The cost is a key the server
+neither promises nor documents, whose behaviour a server release could change; the probes are what
+would find it.
+
 ### Is a database deployed with the server?
 
 **Decision:** No. The chart deploys no database, and the server is pointed at one the deployment

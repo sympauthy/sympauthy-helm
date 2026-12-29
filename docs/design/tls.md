@@ -13,14 +13,14 @@ says only what the chart renders around it. The route the gateway reaches the se
 Kubernetes.** Every deployment writes it, as [the server
 requires](https://github.com/sympauthy/sympauthy/blob/main/docs/design/ssl.md#the-configuration-says-where-tls-ends),
 and the chart takes the operator's word rather than asking for it again — see [the design
-FAQ](design-faq.md#is-where-tls-ends-a-value-of-the-charts). It decides the scheme of the probes and
-of the Service, whether a certificate is mounted, and whether the gateway is told to check one.
+FAQ](design-faq.md#is-where-tls-ends-a-value-of-the-charts). It decides the scheme of the Service,
+whether a certificate is mounted, and whether the gateway is told to check one.
 
 **A value missing from `config`, or holding another word, is read as `server`.** That is how [the
 server reads
 it](https://github.com/sympauthy/sympauthy/blob/main/docs/design/ssl.md#the-configuration-says-where-tls-ends),
-so the probes ask in the scheme the server answers in, and the operator reads in the server's log
-that the value is missing rather than in a probe failing for another reason.
+so the gateway speaks the scheme the server answers in, and the operator reads in the server's log
+that the value is missing rather than in the gateway failing to reach the server.
 
 ## Re-encrypting at the gateway is the main path
 
@@ -86,23 +86,21 @@ Service, since the Ingress API has none. The operator writes them in `ingress.an
 `service.annotations`, and [the examples](exposure.md#each-topology-the-documentation-names-has-an-example)
 show them for each controller.
 
-## The probes and the Service follow the scheme
-
-**Under `server`, the probes ask over HTTPS.** The kubelet does not check the certificate, so a
-server answering with [the certificate it signed
-itself](https://github.com/sympauthy/sympauthy/blob/main/docs/design/ssl.md#a-file-the-server-cannot-serve)
-is still reached, and reports itself unready.
+## The Service follows the scheme
 
 **The Service's port is named, and its `appProtocol` set, after the scheme the server answers**:
 `https` under `server`, `http` otherwise. A gateway or a mesh reads `appProtocol` to choose how it
 speaks to the server.
 
+**The probes do not follow it.** They ask on [a port of their
+own](workload.md#the-probes-ask-on-a-port-of-their-own), in plain HTTP whatever TLS ends at.
+
 ## What implements it
 
 **`templates/certificate.yaml` and `templates/backendtlspolicy.yaml` render the two objects**, and
 the helper in `templates/_helpers.tpl` reading `server.ssl.termination` is what every template
-asking where TLS ends calls. `templates/deployment.yaml` mounts the Secret, writes the paths and sets the
-probes' scheme; `templates/service.yaml` names the port.
+asking where TLS ends calls. `templates/deployment.yaml` mounts the Secret and writes the paths;
+`templates/service.yaml` names the port.
 
 ## What this document does not settle
 

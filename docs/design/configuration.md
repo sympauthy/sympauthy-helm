@@ -48,14 +48,16 @@ since the server reads its configuration once, at startup.
 
 **The chart reads the server's configuration only where a Kubernetes object it renders depends on
 it, and never writes a key for the operator.** `server.ssl.termination` is the one such key today:
-where TLS ends decides the scheme of the probes and of the Service, and whether a certificate is
-mounted, as [TLS](tls.md#where-tls-ends-is-read-from-the-configuration) holds. Reading it rather
+where TLS ends decides the scheme of the Service, and whether a certificate is mounted, as [TLS](tls.md#where-tls-ends-is-read-from-the-configuration) holds. Reading it rather
 than asking for it a second time keeps one place that says where TLS ends — see [the design
 FAQ](design-faq.md#is-where-tls-ends-a-value-of-the-charts).
 
-**The chart writes the paths of the files it mounts, and nothing else.** Only the chart knows where
-it mounted a file, so it tells the server: the configuration files through `MICRONAUT_CONFIG_FILES`,
-and the certificate's files as [TLS](tls.md#the-certificate-is-mounted-as-a-directory) says.
+**The chart writes what only it knows, and nothing else: the paths of the files it mounts, and the
+port its probes ask on.** Only the chart knows where it mounted a file, so it tells the server: the
+configuration files through `MICRONAUT_CONFIG_FILES`, and the certificate's files as
+[TLS](tls.md#the-certificate-is-mounted-as-a-directory) says. Only the chart knows which ports its
+Service publishes, so it writes `endpoints.all.port`, which [the
+workload](workload.md#the-probes-ask-on-a-port-of-their-own) keeps off the Service.
 
 ## What implements it
 

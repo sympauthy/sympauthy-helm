@@ -9,7 +9,7 @@ certificate it checks, are [TLS](tls.md)'s.
 
 **The chart renders one Service in front of the server, of type `ClusterIP` unless `service.type`
 says otherwise.** Its port is `service.port`, and it forwards to the port the server listens on by
-default. `service.annotations` carries what a controller reads from the Service, such as the scheme
+default; the port the probes ask on [is not published](workload.md#the-probes-ask-on-a-port-of-their-own). `service.annotations` carries what a controller reads from the Service, such as the scheme
 some ingress controllers re-encrypt with.
 
 ## Gateway API is the main path

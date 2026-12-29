@@ -32,8 +32,9 @@ that holds of both](standards/docs-standard.md).
 - **The chart passes configuration through and adds none of its own.** What the server is
   configured with reaches it as it was given, a ConfigMap for what is plain and a Secret for what is
   not. The server's configuration is the product surface, so the chart neither duplicates nor
-  re-validates it; it reads a key only where a Kubernetes object depends on it, and writes only the
-  paths of the files it mounts — see [configuration](design/configuration.md).
+  re-validates it; it reads a key only where a Kubernetes object depends on it, and writes only what
+  it alone knows — the paths of the files it mounts, the port its probes ask on — see
+  [configuration](design/configuration.md).
 - **The values have the shape every Helm chart shares.** An operator who has installed another
   chart finds `image`, `resources` and `ingress` where they expect them.
 - **Installing for production is the main path.** The values and the examples lead to TLS ending

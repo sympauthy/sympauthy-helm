@@ -31,8 +31,14 @@ so a broken dependency does not pull every pod out of the Service at once; liven
 condition, so the kubelet restarts a pod only when the process stops answering. A startup probe on
 liveness gives a starting server its time before liveness can restart it.
 
-**The probes ask in the scheme the server answers in**, which [TLS](tls.md#the-probes-and-the-service-follow-the-scheme)
-decides.
+### The probes ask on a port of their own
+
+**The chart writes Micronaut's `endpoints.all.port` from `managementPort`, and the probes ask
+there.** On that port the server answers its management endpoints alone — `/health` is the only one
+it enables — in plain HTTP whatever TLS ends at, and it stops answering them on its main port. The
+Service publishes the main port only, so a gateway forwarding every path of it never publishes the
+server's health, and the probes ask in plain HTTP behind a server answering HTTPS — see [the design
+FAQ](design-faq.md#do-the-probes-ask-on-a-port-of-their-own).
 
 ## The pods run under the restricted Pod Security Standard
 
@@ -64,6 +70,10 @@ labels every object carries are the helpers of `templates/_helpers.tpl`.
 
 **The default resources.** The chart requests memory and sets no limit, and what a production pod
 needs is not measured.
+
+**What the management port does.** The second listener is Micronaut's, and the server [neither
+promises nor documents](https://github.com/sympauthy/sympauthy/issues/937) `endpoints.all.port`, so
+a server release changing what it answers there is found by the probes failing.
 
 **A rolling update across a database migration.** Whether two server releases may run against one
 database while the pods roll is the server's, and the chart rolls them as Kubernetes does by
