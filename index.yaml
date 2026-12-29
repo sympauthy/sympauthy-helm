@@ -2,6 +2,22 @@ apiVersion: v1
 entries:
   sympauthy:
   - apiVersion: v2
+    appVersion: 0.5.0
+    created: "2026-12-29T19:54:14.023294163Z"
+    description: A simple, self-hosted and open source OAuth 2/OpenID authorization
+      server.
+    digest: 0b6641f26adf4e3d9c88f341276a1da714093d9b1bd4266af3ee975b1077c2a7
+    home: https://github.com/sympauthy
+    kubeVersion: '>=1.25.0-0'
+    name: sympauthy
+    sources:
+    - https://github.com/sympauthy/sympauthy
+    - https://github.com/sympauthy/sympauthy-helm
+    type: application
+    urls:
+    - https://github.com/sympauthy/sympauthy-helm/releases/download/sympauthy-0.3.0/sympauthy-0.3.0.tgz
+    version: 0.3.0
+  - apiVersion: v2
     appVersion: 0.2.2
     created: "2024-04-06T15:23:17.691538503Z"
     description: A simple, self-hosted and open source OAuth 2/OpenID authorization
@@ -49,4 +65,4 @@ entries:
     urls:
     - https://github.com/sympauthy/sympauthy-helm/releases/download/sympauthy-0.1.0/sympauthy-0.1.0.tgz
     version: 0.1.0
-generated: "2024-04-06T15:23:17.691554243Z"
+generated: "2026-12-29T19:54:14.023308285Z"
