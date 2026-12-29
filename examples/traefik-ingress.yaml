@@ -6,11 +6,13 @@
 #
 # What the cluster provides, apart from the chart:
 #
-# - Traefik v3, installed in the `traefik` namespace by its chart, with its Kubernetes CRD provider
-#   on. Its own Service keeps the caller's address only with `externalTrafficPolicy: Local`, or
-#   with a load balancer speaking the PROXY protocol to it.
-# - cert-manager, with a ClusterIssuer `private-ca` of the cluster's private authority, and a
-#   ConfigMap `private-ca` in the `sympauthy` namespace holding that authority's certificate under
+# - Traefik v3.4 or later, installed in the `traefik` namespace by its chart, with its Kubernetes
+#   CRD provider on. Its own Service keeps the caller's address only with
+#   `externalTrafficPolicy: Local`, or with a load balancer speaking the PROXY protocol to it.
+# - cert-manager, with a ClusterIssuer `letsencrypt` of a public authority, issuing the certificate
+#   of auth.example.com that Traefik serves, and a ClusterIssuer `private-ca` of the cluster's
+#   private authority, issuing the server's.
+# - A ConfigMap `private-ca` in the `sympauthy` namespace holding that authority's certificate under
 #   `ca.crt`, such as trust-manager writes.
 # - A ServersTransport in the `sympauthy` namespace, having Traefik check the server's certificate
 #   against that authority and the name of its Service:
@@ -52,6 +54,8 @@ ingress:
   className: traefik
   annotations:
     traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    # cert-manager issues the public certificate into the Secret `ingress.tls` names.
+    cert-manager.io/cluster-issuer: letsencrypt
   hosts:
     - host: auth.example.com
       paths:

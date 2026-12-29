@@ -86,7 +86,9 @@ The chart refuses to render:
   answering only HTTPS;
 - `networkPolicy.enabled` with `networkPolicy.from` empty, which would close the server to its own
   gateway;
-- `tls.certificate.enabled` with no `tls.certificate.issuerRef.name`, or beside `tls.existingSecret`.
+- `httpRoute.enabled` with `httpRoute.parentRefs` empty, which would attach the route to no Gateway;
+- `tls.certificate.enabled` while TLS ends at the server with no `tls.certificate.issuerRef.name`, or
+  beside `tls.existingSecret`.
 
 ## How the chart works
 

@@ -87,7 +87,7 @@ service:
   annotations: {}
 
 # An HTTPRoute sending every path of `hostnames` to the server, through the Gateways `parentRefs`
-# names. The chart never creates the Gateway.
+# names, of which there is at least one. The chart never creates the Gateway.
 httpRoute:
   enabled: false
   annotations: {}
@@ -160,8 +160,8 @@ autoscaling:
   targetCPUUtilizationPercentage: 80
   # targetMemoryUtilizationPercentage: 80
 
-# A PodDisruptionBudget, keeping the server answering while a node is drained. Write one of
-# `minAvailable` and `maxUnavailable`.
+# A PodDisruptionBudget, keeping the server answering while a node is drained. `minAvailable`, when
+# written, replaces `maxUnavailable`.
 podDisruptionBudget:
   enabled: false
   maxUnavailable: 1

@@ -62,21 +62,40 @@ ServiceAccount the pods run as.
 
 {{/*
 Where TLS ends, read from server.ssl.termination in config as the server reads it: `proxy` and `none`
-as written, anything else, or nothing, as `server`. Both the nested and the dotted spelling are read.
+as written, anything else, or nothing, as `server`.
 */}}
 {{- define "sympauthy.tlsTermination" -}}
-{{- $termination := dig "server" "ssl" "termination" "" .Values.config }}
-{{- if not $termination }}
-{{- $termination = dig "server" "ssl.termination" "" .Values.config }}
-{{- end }}
-{{- if not $termination }}
-{{- $termination = get .Values.config "server.ssl.termination" }}
-{{- end }}
+{{- $termination := include "sympauthy.configValue" (dict "map" .Values.config "key" (list "server" "ssl" "termination")) }}
 {{- if has $termination (list "proxy" "none") }}
 {{- $termination }}
 {{- else }}
 {{- "server" }}
 {{- end }}
+{{- end }}
+
+{{/*
+A key of the server's configuration, given as its segments, read from a map however the YAML spells
+it: nested, dotted, or any mix of the two, as Micronaut reads it. Empty when the key is missing, or
+sits under a value that is not a map.
+*/}}
+{{- define "sympauthy.configValue" -}}
+{{- $map := .map }}
+{{- $key := .key }}
+{{- $found := "" }}
+{{- range $i := until (len $key) }}
+{{- $prefix := join "." (slice $key 0 (add1 $i)) }}
+{{- if and (not $found) (hasKey $map $prefix) }}
+{{- $value := get $map $prefix }}
+{{- if eq (add1 $i) (len $key) }}
+{{- if not (kindIs "map" $value) }}
+{{- $found = toString $value }}
+{{- end }}
+{{- else if kindIs "map" $value }}
+{{- $found = include "sympauthy.configValue" (dict "map" $value "key" (slice $key (add1 $i))) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $found }}
 {{- end }}
 
 {{/*

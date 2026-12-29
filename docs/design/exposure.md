@@ -15,9 +15,10 @@ some ingress controllers re-encrypt with.
 ## Gateway API is the main path
 
 **`httpRoute.enabled` renders an `HTTPRoute` sending every path of `httpRoute.hostnames` to the
-Service.** It attaches to the Gateways `httpRoute.parentRefs` names. The Gateway API is what
-Kubernetes routes HTTP with now, every major controller implements `HTTPRoute`, and it is the one
-API in which re-encrypting to the server is portable — see [the design
+Service.** It attaches to the Gateways `httpRoute.parentRefs` names, and is refused with none when
+the chart renders, since a route attached to no Gateway reaches the server through nothing. The
+Gateway API is what Kubernetes routes HTTP with now, every major controller implements `HTTPRoute`,
+and it is the one API in which re-encrypting to the server is portable — see [the design
 FAQ](design-faq.md#is-the-gateway-api-or-the-ingress-api-the-main-path).
 
 **The chart never creates the Gateway.** A Gateway holds the public listener, the public certificate
