@@ -1,0 +1,18 @@
+{{- if .Values.podDisruptionBudget.enabled }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "sympauthy.fullname" . }}
+  labels:
+    {{- include "sympauthy.labels" . | nindent 4 }}
+spec:
+  {{- /* minAvailable, when written, replaces the default maxUnavailable: the API refuses both. */}}
+  {{- if hasKey .Values.podDisruptionBudget "minAvailable" }}
+  minAvailable: {{ .Values.podDisruptionBudget.minAvailable }}
+  {{- else if hasKey .Values.podDisruptionBudget "maxUnavailable" }}
+  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "sympauthy.selectorLabels" . | nindent 6 }}
+{{- end }}

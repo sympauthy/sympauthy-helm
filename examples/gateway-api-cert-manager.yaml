@@ -1,0 +1,79 @@
+# SympAuthy behind a Gateway API implementation that re-encrypts to it, the server answering HTTPS
+# with a certificate cert-manager issues from the cluster's private authority.
+#
+#   helm install sympauthy sympauthy/sympauthy --namespace sympauthy --create-namespace \
+#     --values gateway-api-cert-manager.yaml
+#
+# What the cluster provides, apart from the chart:
+#
+# - The Gateway API CRDs at v1.4 or later, for BackendTLSPolicy, and an implementation of them.
+# - A Gateway, here `public` in `gateway-system`, with an HTTPS listener `https` for
+#   auth.example.com allowing routes from the `sympauthy` namespace. Its own Service keeps the
+#   caller's address only with `externalTrafficPolicy: Local`, or with a load balancer speaking the
+#   PROXY protocol to it.
+# - cert-manager, with a ClusterIssuer `private-ca` of the cluster's private authority.
+# - trust-manager, with a Bundle writing that authority's certificate to a ConfigMap `private-ca`,
+#   under the key `ca.crt`, in the `sympauthy` namespace:
+#
+#     apiVersion: trust.cert-manager.io/v1alpha1
+#     kind: Bundle
+#     metadata:
+#       name: private-ca
+#     spec:
+#       sources:
+#         - secret:
+#             name: private-ca
+#             key: ca.crt
+#       target:
+#         configMap:
+#           key: ca.crt
+#         namespaceSelector:
+#           matchLabels:
+#             kubernetes.io/metadata.name: sympauthy
+#
+# - A Secret `sympauthy-secret-config` in the `sympauthy` namespace, holding an `application.yml`
+#   key with the server's secret configuration: its database, its signing keys.
+#
+# The gateway's address header is not named: Envoy-based gateways (Envoy Gateway, Istio, kgateway,
+# Contour) set no header the server reads yet, so the address recorded is the gateway's.
+# https://github.com/sympauthy/sympauthy/issues/946
+
+config:
+  server:
+    ssl:
+      termination: server
+  urls:
+    root: https://auth.example.com
+
+existingSecret: sympauthy-secret-config
+
+httpRoute:
+  enabled: true
+  parentRefs:
+    - name: public
+      namespace: gateway-system
+      sectionName: https
+  hostnames:
+    - auth.example.com
+
+tls:
+  certificate:
+    enabled: true
+    issuerRef:
+      name: private-ca
+      kind: ClusterIssuer
+      group: cert-manager.io
+  backendTLSPolicy:
+    caCertificateRefs:
+      - group: ""
+        kind: ConfigMap
+        name: private-ca
+
+# Only the gateway's pods reach the server. The pods are the implementation's own: their namespace
+# and labels are what it names them, here a gateway whose data plane runs in `gateway-system`.
+networkPolicy:
+  enabled: true
+  from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: gateway-system

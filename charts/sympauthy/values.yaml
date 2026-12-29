@@ -1,126 +1,178 @@
-# Images being deployed by this chart.
-images:
-  # SympAuthy authorization server.
-  # https://github.com/sympauthy/sympauthy
-  auth:
-    repository: ghcr.io/sympauthy/sympauthy-nightly
-    tag: latest
-    pullPolicy: Always
+# The image of the SympAuthy server, which bundles the administration interface and the pages of
+# the interactive flow.
+# https://github.com/sympauthy/sympauthy
+image:
+  repository: ghcr.io/sympauthy/sympauthy
+  # The tag to run; the chart's appVersion when empty. A nightly build is a repository and a tag
+  # named here.
+  tag: ""
+  pullPolicy: IfNotPresent
 
-# Unsecured configurations being passed to the image.
-configs:
-  # List of configurations (micronaut environements) to enable on the image.
-  enabled:
-    auth: default
-
-  # List of config for the autorization server available here:
-  # https://github.com/sympauthy/sympauthy/wiki/4---Configuration
-  auth: {}
-
-# Secured configurations being passed to the image.
-secrets:
-  # List of config for the autorization server available here:
-  # https://github.com/sympauthy/sympauthy/wiki/4---Configuration
-  auth: {}
-
-# Name override for the resources of the deployments.
-nameOverrides:
-  auth: ""
-
-# Fullname override for the resources of the deployments.
-fullnameOverrides: 
-  auth: ""
-
+# Secrets the kubelet pulls the image with.
 imagePullSecrets: []
 
+# Replaces the chart's name in the names of the objects the chart renders.
+nameOverride: ""
+# Replaces the whole name of the objects the chart renders.
+fullnameOverride: ""
+
+# The number of pods running the server; ignored when autoscaling is enabled. Several are safe: the
+# server's instances share their work through the database.
+replicaCount: 1
+
+# The Micronaut environments the server runs with, written as MICRONAUT_ENVIRONMENTS. `default`
+# carries the values the server ships.
+environments:
+  - default
+
+# The server's configuration, as the server reads it, rendered as the application.yml of a
+# ConfigMap. Every deployment writes `server.ssl.termination` here: the chart reads it to know where
+# TLS ends, and reads a missing value as `server`, as the server does.
+# https://sympauthy.github.io/reference/configuration/
+config: {}
+#  server:
+#    ssl:
+#      termination: server
+#  urls:
+#    root: https://auth.example.com
+
+# The server's secret configuration, as the server reads it, rendered as the application.yml of a
+# Secret.
+secretConfig: {}
+
+# The name of a Secret of the deployment's own holding an `application.yml` key, mounted after the
+# chart's two files. A change to it does not roll the pods.
+existingSecret: ""
+
+# The port the server answers its health on, in plain HTTP whatever TLS ends at, written as
+# `endpoints.all.port`. The probes ask there, and the Service does not publish it.
+managementPort: 8081
+
 serviceAccount:
-  # Specifies whether a service account should be created
+  # Whether a ServiceAccount is created for the server.
   create: true
-  # Automatically mount a ServiceAccount's API credentials?
-  automount: true
-  # Annotations to add to the service account
+  # Annotations of the ServiceAccount, such as the ones a cloud's workload identity reads.
   annotations: {}
-  # The name of the service account to use.
-  # If not set and create is true, a name is generated using the fullname template
+  # The ServiceAccount the pods run as; the release's full name when empty and created, `default`
+  # when empty and not created.
   name: ""
 
-podAnnotations: 
-  auth: {}
+# Annotations and labels added to the pods.
+podAnnotations: {}
+podLabels: {}
 
-podLabels: 
-  auth: {}
+# The security context of the pods and of the server's container, each replaced whole when written.
+# The defaults are admitted by the `restricted` Pod Security Standard.
+podSecurityContext:
+  runAsUser: 65532
+  runAsGroup: 65532
+  runAsNonRoot: true
+  fsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  runAsNonRoot: true
+  capabilities:
+    drop:
+      - ALL
 
-podSecurityContexts: 
-  auth: {}
-  # fsGroup: 2000
+service:
+  type: ClusterIP
+  # The port the Service publishes. It forwards to the port the server listens on, 8080.
+  port: 8080
+  # Annotations a controller reads from the Service, such as the scheme some ingress controllers
+  # re-encrypt with.
+  annotations: {}
 
-securityContexts: 
-  auth: {}
-  # capabilities:
-  #   drop:
-  #   - ALL
-  # readOnlyRootFilesystem: true
-  # runAsNonRoot: true
-  # runAsUser: 1000
+# An HTTPRoute sending every path of `hostnames` to the server, through the Gateways `parentRefs`
+# names, of which there is at least one. The chart never creates the Gateway.
+httpRoute:
+  enabled: false
+  annotations: {}
+  parentRefs: []
+  #  - name: public
+  #    namespace: gateway-system
+  #    sectionName: https
+  hostnames: []
+  #  - auth.example.com
 
-services:
-  auth:
-    type: ClusterIP
-    port: 8080
+# A networking.k8s.io/v1 Ingress, for a cluster whose controller implements only Ingress.
+# Re-encrypting to the server is the controller's annotations, here or under `service.annotations`.
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: chart-example.local
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+  #  - secretName: chart-example-tls
+  #    hosts:
+  #      - chart-example.local
 
-ingresses:
-  auth:
+# The certificate the server answers HTTPS with, mounted only when TLS ends at the server.
+tls:
+  certificate:
+    # Whether a cert-manager Certificate is rendered for the names of the server's Service.
     enabled: false
-    className: ""
-    annotations: {}
-      # kubernetes.io/ingress.class: nginx
-      # kubernetes.io/tls-acme: "true"
-    hosts:
-      - host: chart-example.local
-        paths:
-          - path: /
-            pathType: ImplementationSpecific
-    tls: []
-    #  - secretName: chart-example-tls
-    #    hosts:
-    #      - chart-example.local
+    # The issuer of the Certificate, typically a CA issuer of the cluster's private authority.
+    issuerRef: {}
+    #  name: private-ca
+    #  kind: ClusterIssuer
+    #  group: cert-manager.io
+    # The cluster's DNS domain, ending the longest name the certificate is issued for.
+    clusterDomain: cluster.local
+  # A kubernetes.io/tls Secret issued otherwise, mounted in place of the Certificate's.
+  existingSecret: ""
+  backendTLSPolicy:
+    # The authority the gateway checks the server's certificate against, behind an HTTPRoute:
+    # typically a ConfigMap holding a `ca.crt` key, such as trust-manager writes.
+    caCertificateRefs: []
+    #  - group: ""
+    #    kind: ConfigMap
+    #    name: private-ca
+
+# A NetworkPolicy admitting to the server's port only the peers `from` lists: the pods of the
+# gateway or of the ingress controller.
+networkPolicy:
+  enabled: false
+  from: []
+  #  - namespaceSelector:
+  #      matchLabels:
+  #        kubernetes.io/metadata.name: gateway-system
+  #    podSelector:
+  #      matchLabels:
+  #        app.kubernetes.io/name: gateway
 
 resources:
-  auth:
-    requests:
-      memory: 128Mi
+  requests:
+    memory: 128Mi
 
+# A HorizontalPodAutoscaler, which then owns the replica count.
 autoscaling:
-  auth:
-    enabled: false
-    minReplicas: 1
-    maxReplicas: 100
-    targetCPUUtilizationPercentage: 80
-    # targetMemoryUtilizationPercentage: 80
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 80
+  # targetMemoryUtilizationPercentage: 80
 
-replicaCounts:
-  auth: 1
+# A PodDisruptionBudget, keeping the server answering while a node is drained. `minAvailable`, when
+# written, replaces `maxUnavailable`.
+podDisruptionBudget:
+  enabled: false
+  maxUnavailable: 1
+  # minAvailable: 1
 
-# Additional volumes on the output Deployment definition.
-volumes: 
-  auth: []
-# - name: foo
-#   secret:
-#     secretName: mysecret
-#     optional: false
+# Additional volumes of the pods, and where the server's container mounts them.
+volumes: []
+volumeMounts: []
 
-# Additional volumeMounts on the output Deployment definition.
-volumeMounts: 
-  auth: []
-# - name: foo
-#   mountPath: "/etc/foo"
-#   readOnly: true
-
-nodeSelectors: 
-  auth: {}
-
-tolerations: 
-  auth: []
-
-affinities: 
-  auth: {}
+# Where the pods run, as Kubernetes reads each.
+topologySpreadConstraints: []
+nodeSelector: {}
+tolerations: []
+affinity: {}

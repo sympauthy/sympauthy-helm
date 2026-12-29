@@ -1,0 +1,86 @@
+# SympAuthy behind Traefik's Ingress, Traefik re-encrypting to the server, which answers HTTPS with
+# a certificate cert-manager issues from the cluster's private authority.
+#
+#   helm install sympauthy sympauthy/sympauthy --namespace sympauthy --create-namespace \
+#     --values traefik-ingress.yaml
+#
+# What the cluster provides, apart from the chart:
+#
+# - Traefik v3.4 or later, installed in the `traefik` namespace by its chart, with its Kubernetes
+#   CRD provider on. Its own Service keeps the caller's address only with
+#   `externalTrafficPolicy: Local`, or with a load balancer speaking the PROXY protocol to it.
+# - cert-manager, with a ClusterIssuer `letsencrypt` of a public authority, issuing the certificate
+#   of auth.example.com that Traefik serves, and a ClusterIssuer `private-ca` of the cluster's
+#   private authority, issuing the server's.
+# - A ConfigMap `private-ca` in the `sympauthy` namespace holding that authority's certificate under
+#   `ca.crt`, such as trust-manager writes.
+# - A ServersTransport in the `sympauthy` namespace, having Traefik check the server's certificate
+#   against that authority and the name of its Service:
+#
+#     apiVersion: traefik.io/v1alpha1
+#     kind: ServersTransport
+#     metadata:
+#       name: sympauthy
+#     spec:
+#       serverName: sympauthy.sympauthy.svc
+#       rootCAs:
+#         - configMap: private-ca
+#
+# - A Secret `sympauthy-secret-config` in the `sympauthy` namespace, holding an `application.yml`
+#   key with the server's secret configuration: its database, its signing keys.
+
+config:
+  server:
+    ssl:
+      termination: server
+  urls:
+    root: https://auth.example.com
+  # Traefik sets X-Real-Ip to the peer it accepted the connection from.
+  advanced:
+    security-context:
+      ip:
+        provider: traefik
+
+existingSecret: sympauthy-secret-config
+
+# Traefik re-encrypts to the server through these annotations, read from the Service.
+service:
+  annotations:
+    traefik.ingress.kubernetes.io/service.serversscheme: https
+    traefik.ingress.kubernetes.io/service.serverstransport: sympauthy-sympauthy@kubernetescrd
+
+ingress:
+  enabled: true
+  className: traefik
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    # cert-manager issues the public certificate into the Secret `ingress.tls` names.
+    cert-manager.io/cluster-issuer: letsencrypt
+  hosts:
+    - host: auth.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: auth-example-com-tls
+      hosts:
+        - auth.example.com
+
+tls:
+  certificate:
+    enabled: true
+    issuerRef:
+      name: private-ca
+      kind: ClusterIssuer
+      group: cert-manager.io
+
+# Only Traefik's pods reach the server.
+networkPolicy:
+  enabled: true
+  from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: traefik
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: traefik

@@ -1,0 +1,24 @@
+{{- if and .Values.tls.certificate.enabled .Values.tls.existingSecret }}
+{{- fail "tls.certificate.enabled and tls.existingSecret both name the server's certificate. Keep one." }}
+{{- end }}
+{{- if and .Values.tls.certificate.enabled (eq (include "sympauthy.tlsTermination" .) "server") }}
+{{- if not .Values.tls.certificate.issuerRef.name }}
+{{- fail "tls.certificate.issuerRef names no issuer: name the cert-manager issuer of the cluster's private authority." }}
+{{- end }}
+{{- $service := include "sympauthy.fullname" . }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ include "sympauthy.fullname" . }}
+  labels:
+    {{- include "sympauthy.labels" . | nindent 4 }}
+spec:
+  secretName: {{ include "sympauthy.tlsSecretName" . }}
+  dnsNames:
+    - {{ $service }}
+    - {{ printf "%s.%s" $service .Release.Namespace }}
+    - {{ printf "%s.%s.svc" $service .Release.Namespace }}
+    - {{ printf "%s.%s.svc.%s" $service .Release.Namespace .Values.tls.certificate.clusterDomain }}
+  issuerRef:
+    {{- toYaml .Values.tls.certificate.issuerRef | nindent 4 }}
+{{- end }}

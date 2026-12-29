@@ -5,5 +5,9 @@ type: application
 
 description: A simple, self-hosted and open source OAuth 2/OpenID authorization server.
 home: https://github.com/sympauthy
-version: 0.2.2
-appVersion: "0.2.2"
+sources:
+  - https://github.com/sympauthy/sympauthy
+  - https://github.com/sympauthy/sympauthy-helm
+version: 0.3.0
+appVersion: "0.5.0"
+kubeVersion: ">=1.25.0-0"

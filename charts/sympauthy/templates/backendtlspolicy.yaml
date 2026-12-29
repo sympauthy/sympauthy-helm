@@ -1,0 +1,21 @@
+{{- if and .Values.httpRoute.enabled (eq (include "sympauthy.tlsTermination" .) "server") }}
+{{- if not .Values.tls.backendTLSPolicy.caCertificateRefs }}
+{{- fail "TLS ends at the server and an HTTPRoute reaches it, but tls.backendTLSPolicy.caCertificateRefs names no authority: the gateway would speak plain HTTP to a server answering only HTTPS. Name the private authority, or write server.ssl.termination in config." }}
+{{- end }}
+apiVersion: gateway.networking.k8s.io/v1
+kind: BackendTLSPolicy
+metadata:
+  name: {{ include "sympauthy.fullname" . }}
+  labels:
+    {{- include "sympauthy.labels" . | nindent 4 }}
+spec:
+  targetRefs:
+    - group: ""
+      kind: Service
+      name: {{ include "sympauthy.fullname" . }}
+      sectionName: https
+  validation:
+    caCertificateRefs:
+      {{- toYaml .Values.tls.backendTLSPolicy.caCertificateRefs | nindent 6 }}
+    hostname: {{ printf "%s.%s.svc" (include "sympauthy.fullname" .) .Release.Namespace }}
+{{- end }}

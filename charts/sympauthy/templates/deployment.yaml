@@ -1,0 +1,159 @@
+{{- $scheme := include "sympauthy.scheme" . }}
+{{- $configFiles := include "sympauthy.configFiles" . }}
+{{- $tlsSecretName := include "sympauthy.tlsSecretName" . }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "sympauthy.fullname" . }}
+  labels:
+    {{- include "sympauthy.labels" . | nindent 4 }}
+spec:
+  {{- if not .Values.autoscaling.enabled }}
+  replicas: {{ .Values.replicaCount }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "sympauthy.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        # The server reads its configuration once, at startup: a change to it rolls the pods.
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        checksum/secret-config: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "sympauthy.labels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "sympauthy.serviceAccountName" . }}
+      # The server never calls the Kubernetes API.
+      automountServiceAccountToken: false
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: {{ .Chart.Name }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            {{- with .Values.environments }}
+            - name: MICRONAUT_ENVIRONMENTS
+              value: {{ join "," . | quote }}
+            {{- end }}
+            {{- with $configFiles }}
+            - name: MICRONAUT_CONFIG_FILES
+              value: {{ . | quote }}
+            {{- end }}
+            - name: ENDPOINTS_ALL_PORT
+              value: {{ .Values.managementPort | quote }}
+            {{- if $tlsSecretName }}
+            - name: SERVER_SSL_CERTIFICATE_PATH
+              value: /etc/sympauthy/tls/tls.crt
+            - name: SERVER_SSL_KEY_PATH
+              value: /etc/sympauthy/tls/tls.key
+            {{- end }}
+          ports:
+            - name: {{ $scheme }}
+              containerPort: 8080
+              protocol: TCP
+            - name: management
+              containerPort: {{ .Values.managementPort }}
+              protocol: TCP
+          # The probes ask on the management port, in plain HTTP whatever TLS ends at.
+          startupProbe:
+            httpGet:
+              path: /health/liveness
+              port: management
+            periodSeconds: 5
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /health/liveness
+              port: management
+          readinessProbe:
+            httpGet:
+              path: /health/readiness
+              port: management
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            {{- if .Values.config }}
+            - name: config
+              mountPath: /etc/sympauthy/config
+              readOnly: true
+            {{- end }}
+            {{- if .Values.secretConfig }}
+            - name: secret-config
+              mountPath: /etc/sympauthy/secret-config
+              readOnly: true
+            {{- end }}
+            {{- if .Values.existingSecret }}
+            - name: existing-secret
+              mountPath: /etc/sympauthy/existing-secret
+              readOnly: true
+            {{- end }}
+            {{- if $tlsSecretName }}
+            # Mounted as a directory, never through subPath, so a renewed certificate reaches the server.
+            - name: tls
+              mountPath: /etc/sympauthy/tls
+              readOnly: true
+            {{- end }}
+            {{- with .Values.volumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        {{- if .Values.config }}
+        - name: config
+          configMap:
+            name: {{ include "sympauthy.configMapName" . }}
+        {{- end }}
+        {{- if .Values.secretConfig }}
+        - name: secret-config
+          secret:
+            secretName: {{ include "sympauthy.secretName" . }}
+        {{- end }}
+        {{- if .Values.existingSecret }}
+        - name: existing-secret
+          secret:
+            secretName: {{ .Values.existingSecret }}
+            items:
+              - key: application.yml
+                path: application.yml
+        {{- end }}
+        {{- if $tlsSecretName }}
+        - name: tls
+          secret:
+            secretName: {{ $tlsSecretName }}
+        {{- end }}
+        {{- with .Values.volumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
