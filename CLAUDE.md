@@ -4,8 +4,8 @@ Guidance for Claude Code (claude.ai/code) when working in this repository.
 
 ## What this is
 
-The official Helm chart deploying [SympAuthy](https://github.com/sympauthy/sympauthy) into a
-Kubernetes cluster, each component in a Deployment of its own. The chart is `charts/sympauthy/`, and
+The official Helm chart deploying the [SympAuthy](https://github.com/sympauthy/sympauthy) server
+into a Kubernetes cluster, with what exposes it there. The chart is `charts/sympauthy/`, and
 the [README](README.md) is how it is installed and configured.
 
 **`docs/` is the authority** (start at [`docs/index.md`](docs/index.md)), and it is in two kinds:

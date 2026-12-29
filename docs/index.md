@@ -1,9 +1,9 @@
 # SympAuthy Helm chart — documentation
 
 This repository holds the official Helm chart that deploys [SympAuthy](https://github.com/sympauthy/sympauthy)
-into a Kubernetes cluster. It is for whoever runs SympAuthy on Kubernetes: the chart deploys each
-component of SympAuthy in a Deployment of its own, and turns the values it is given into the
-configuration the server reads.
+into a Kubernetes cluster. It is for whoever runs SympAuthy on Kubernetes: the chart deploys the
+server with what exposes it in the cluster, and turns the values it is given into the configuration
+the server reads.
 
 These documents are the authority on how the chart is built. They are read before the templates and
 values they govern, and a new decision is written here before or alongside the change that
@@ -25,13 +25,20 @@ that holds of both](standards/docs-standard.md).
 
 ## Goals
 
-- **One chart deploys every component of SympAuthy, each in its own Deployment.** Somebody running
-  SympAuthy installs it with one `helm install`, and never assembles the components by hand.
-- **The chart passes configuration through and adds none of its own.** What a component is
-  configured with reaches the server as it was given, a ConfigMap for what is plain and a Secret for
-  what is not. The server's configuration is the product surface, so the chart neither duplicates
-  nor re-validates it.
-- **Every Kubernetes setting is keyed by component.** A component added to the chart adds a key
-  under each setting, and leaves the shape of the values as it was.
+- **One `helm install` deploys SympAuthy and what exposes it.** The server, the route reaching it,
+  the certificate it answers HTTPS with and the policy closing it to everything but its gateway are
+  rendered together. What it depends on — the database, the Gateway, cert-manager — is the
+  cluster's, installed apart and named in the values.
+- **The chart passes configuration through and adds none of its own.** What the server is
+  configured with reaches it as it was given, a ConfigMap for what is plain and a Secret for what is
+  not. The server's configuration is the product surface, so the chart neither duplicates nor
+  re-validates it; it reads a key only where a Kubernetes object depends on it, and writes only the
+  paths of the files it mounts — see [configuration](design/configuration.md).
+- **The values have the shape every Helm chart shares.** An operator who has installed another
+  chart finds `image`, `resources` and `ingress` where they expect them.
+- **Installing for production is the main path.** The values and the examples lead to TLS ending
+  at the server behind a gateway that re-encrypts, and to a server only that gateway can reach,
+  since that is what [the server asks of a
+  cluster](https://sympauthy.github.io/deploy/reverse_proxy/#_2-choose-where-tls-ends).
 - **The chart follows the server's releases.** Its `appVersion` names the server version it deploys,
   and before 1.0 compatibility with the server's nightly builds is not promised.
