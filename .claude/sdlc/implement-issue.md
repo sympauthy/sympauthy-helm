@@ -6,8 +6,8 @@ What the `sdlc:implement-issue` skill needs to know about this project that
 ## Local checks
 
 On every branch, before the pull request opens: `helm lint charts/sympauthy`, and
-`helm template charts/sympauthy` with the default values. Both take seconds. No workflow runs on a
-pull request.
+`helm template charts/sympauthy` with the default values and with each file of `examples/` as
+`--values`. All take seconds. No workflow runs on a pull request.
 
 ## Seeing it work
 

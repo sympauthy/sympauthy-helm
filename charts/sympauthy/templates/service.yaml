@@ -1,0 +1,21 @@
+{{- $scheme := include "sympauthy.scheme" . }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "sympauthy.fullname" . }}
+  labels:
+    {{- include "sympauthy.labels" . | nindent 4 }}
+  {{- with .Values.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - name: {{ $scheme }}
+      port: {{ .Values.service.port }}
+      targetPort: {{ $scheme }}
+      protocol: TCP
+      appProtocol: {{ $scheme }}
+  selector:
+    {{- include "sympauthy.selectorLabels" . | nindent 4 }}

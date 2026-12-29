@@ -51,9 +51,10 @@ serves](https://github.com/sympauthy/sympauthy/blob/main/docs/design/ssl.md#the-
 and the chart passes no key setting through.
 
 **A deployment issuing its certificate otherwise names its Secret with `tls.existingSecret`.** A
-`kubernetes.io/tls` Secret is mounted as the chart's own would be. With neither, the chart mounts no
-certificate and writes no path, and a deployment mounting one through `volumes` writes the paths in
-`config` itself.
+`kubernetes.io/tls` Secret is mounted as the chart's own would be. Naming both is refused when the
+chart renders, since they would be two certificates for one server. With neither, the chart mounts
+no certificate and writes no path, and a deployment mounting one through `volumes` writes the paths
+in `config` itself.
 
 ## The certificate is mounted as a directory
 

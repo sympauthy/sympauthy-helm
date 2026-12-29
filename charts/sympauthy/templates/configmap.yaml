@@ -1,0 +1,11 @@
+{{- if .Values.config }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "sympauthy.configMapName" . }}
+  labels:
+    {{- include "sympauthy.labels" . | nindent 4 }}
+data:
+  application.yml: |
+    {{- toYaml .Values.config | nindent 4 }}
+{{- end }}
